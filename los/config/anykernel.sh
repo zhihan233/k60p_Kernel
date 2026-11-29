@@ -1,6 +1,6 @@
-### AnyKernel3: socrates LineageOS 23.2 base kernel (Droidspaces + BBG + game)
+### AnyKernel3: socrates LineageOS 24.0 base kernel (Droidspaces + BBG + game + SukiSU Nova)
 properties() { '
-kernel.string=K60P (socrates) 5.15.211 LOS-base Droidspaces+BBG+game
+kernel.string=K60P (socrates) 5.15.223 LOS-base Droidspaces+BBG+game+SukiSU-Nova
 do.devicecheck=1
 do.modules=0
 do.systemless=0

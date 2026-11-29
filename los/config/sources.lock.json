@@ -1,18 +1,18 @@
 {
   "device": "socrates",
   "device_name": "Redmi K60 Pro",
-  "base": "LineageOS 23.2 / android_kernel_xiaomi_sm8550 (msm-kernel vendor tree, KMI gen8)",
+  "base": "LineageOS 24.0 / android_kernel_xiaomi_sm8550 (msm-kernel vendor tree, KMI gen8；android13-5.15 LTS)",
   "rom_target": "HyperOS 3.0.304.0.WMKCNXM / Android 16 (stock vendor partition, vendor kernel 5.15.78)",
-  "release_tag": "k60p-kernel-los-v1",
+  "release_tag": "k60p-kernel-los-v2",
   "kernel": {
     "url": "https://github.com/LineageOS/android_kernel_xiaomi_sm8550.git",
-    "branch": "lineage-23.2",
-    "commit": "093e3da978e7b954d041a261d40975957c7fe6f1",
-    "release": "5.15.211-g093e3da978e7",
-    "scmversion": "-g093e3da978e7",
-    "archive_url": "https://codeload.github.com/LineageOS/android_kernel_xiaomi_sm8550/tar.gz/093e3da978e7b954d041a261d40975957c7fe6f1",
-    "archive_sha256": "62c4c1dbe72dec89b37ff9b903791ed3334f5977baa90681ab1d98f6d070215a",
-    "note": "为什么改用 LineageOS 内核：官方 HyperOS 内核是小米用自己 5.15.78 vendor 树（clang r450784e）编的，公开源码只有 5.15.41，无法复现 ABI。LineageOS 的 sm8550 内核就是同一 QCOM msm-kernel 血统的 vendor 树，其导出符号 CRC/结构体布局与官方 vendor 模块一致（实测 402 模块全部加载、0 个 disagrees），因此以它为基线才能同时满足自定义功能和厂商驱动。"
+    "branch": "lineage-24.0",
+    "commit": "86c2c5c4787bf13b560e587175d10f3968922db3",
+    "release": "5.15.223-g86c2c5c4787b",
+    "scmversion": "-g86c2c5c4787b",
+    "archive_url": "https://codeload.github.com/LineageOS/android_kernel_xiaomi_sm8550/tar.gz/86c2c5c4787bf13b560e587175d10f3968922db3",
+    "archive_sha256": "ccbbb2badf82c5816725297ff1112c1de6b89879f8a23d53f1f5899b1dec9632",
+    "note": "2026-11-29 升级：lineage-23.2 @ 093e3da（5.15.211，2026-08-11）→ lineage-24.0 @ 86c2c5c（5.15.223，2026-11-06）。后者是同一 QCOM msm-kernel vendor 树（KMI gen8）上继续维护的分支，已合入 android13-5.15 的 ASB-2026-09-05 / 2026-10-05 / 2026-11-02 安全补丁与 stable 5.15.212–223；7 个本地补丁在 5.15.223 上 dry-run 全部干净应用。厂商模块 ABI 以构建期 abi-report 为准（KASAN 必须保持编译期开启）。"
   },
   "toolchain": {
     "url": "https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86",
@@ -37,5 +37,14 @@
   "anykernel3": {
     "url": "https://github.com/osm0sis/AnyKernel3.git",
     "commit": "c072981836cd3ee46ad52a5f2cba76ecb927cb1b"
+  },
+  "sukisu": {
+    "url": "https://github.com/SukiSU-Nova/SukiSU-Nova.git",
+    "tag": "v3.0.0",
+    "commit": "c60f21b9e00e35e898f8d21e0612465b76b9beec",
+    "archive_url": "https://codeload.github.com/SukiSU-Nova/SukiSU-Nova/tar.gz/c60f21b9e00e35e898f8d21e0612465b76b9beec",
+    "archive_sha256": "21f646c5fb4917d5044bb2a6b0da40a7bf4bd862ef988a55f70ce4d6cd2dc612",
+    "config": "config/sukisu.config",
+    "note": "内置 SukiSU Nova v3.0.0（KernelSU 分支；KPM 未开启）：prepare.sh 把源码解包到仓库根 KernelSU/，在 kernel/drivers 下建 kernelsu 软链并向 drivers/Makefile、drivers/Kconfig 追加条目；build 阶段 CONFIG_KSU=y。原厂 vendor 模块仍按 KASAN-on 编译，KSU 不改变既有导出符号 CRC。"
   }
 }

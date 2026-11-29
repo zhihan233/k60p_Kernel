@@ -10,14 +10,16 @@ mkdir -p dist kernel toolchain .cache
 readarray -t LOCK < <(python3 - <<'PY'
 import json
 x = json.load(open('config/sources.lock.json'))
-k, t = x['kernel'], x['toolchain']
+k, t, s = x['kernel'], x['toolchain'], x['sukisu']
 for v in (k['archive_url'], k['archive_sha256'], t['archive_url'], t['commit'],
-          t['directory'], t['tree'], k['scmversion']):
+          t['directory'], t['tree'], k['scmversion'],
+          s['archive_url'], s['archive_sha256']):
     print(v)
 PY
 )
 K_URL="${LOCK[0]}"; K_SHA="${LOCK[1]}"; T_URL="${LOCK[2]}"; T_COMMIT="${LOCK[3]}"
 T_DIR="${LOCK[4]}"; T_TREE="${LOCK[5]}"; SCMVER="${LOCK[6]}"
+KSU_URL="${LOCK[7]}"; KSU_SHA="${LOCK[8]}"
 
 # 带校验的下载：Gitiles/codeload 偶发截断，解压前用 gzip -t 验证，失败重试。
 download_checked() { # $1=url  $2=output
@@ -116,6 +118,31 @@ for p in patches/0020-*.patch patches/0021-*.patch patches/0022-*.patch \
   [[ -e "$p" ]] || continue
   apply_patch "$p" 3 soft
 done
+
+# ---------- 3.5 SukiSU Nova（内置 root，KernelSU 分支）----------
+# 与上游 kernel/setup.sh 等价：源码放仓库根 KernelSU/，在 kernel/drivers 下建软链，
+# 并向 drivers/Makefile、drivers/Kconfig 追加条目；CONFIG_KSU 由 build.sh 打开。
+if [[ ! -f KernelSU/kernel/Kbuild ]]; then
+  echo "== downloading SukiSU Nova source"
+  download_checked "${KSU_URL}" .cache/sukisu.tar.gz
+  printf '%s  %s\n' "${KSU_SHA}" .cache/sukisu.tar.gz | sha256sum --check
+  rm -rf KernelSU && mkdir -p KernelSU
+  tar -xzf .cache/sukisu.tar.gz --strip-components=1 -C KernelSU
+  rm -f .cache/sukisu.tar.gz
+fi
+ln -sfn ../../KernelSU/kernel kernel/drivers/kernelsu
+grep -q "kernelsu" kernel/drivers/Makefile || printf '\nobj-$(CONFIG_KSU) += kernelsu/\n' >> kernel/drivers/Makefile
+python3 - <<'PY'
+from pathlib import Path
+p = Path('kernel/drivers/Kconfig')
+t = p.read_text()
+if 'drivers/kernelsu/Kconfig' not in t:
+    i = t.rfind('endmenu')
+    assert i > 0, 'endmenu not found in drivers/Kconfig'
+    p.write_text(t[:i] + 'source "drivers/kernelsu/Kconfig"\n' + t[i:])
+PY
+test -f kernel/drivers/kernelsu/Kconfig
+echo "== SukiSU Nova ready"
 
 # ---------- 4. version string & source diff ----------
 printf '%s\n' "$SCMVER" > kernel/.scmversion

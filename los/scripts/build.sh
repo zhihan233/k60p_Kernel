@@ -72,6 +72,12 @@ while IFS= read -r entry; do
   enable_cfg "${BASH_REMATCH[1]}"
 done < config/extras.config
 
+echo "== applying SukiSU Nova (KernelSU) config"
+while IFS= read -r entry; do
+  [[ "$entry" =~ ^CONFIG_([A-Z0-9_]+)=y$ ]] || continue
+  enable_cfg "${BASH_REMATCH[1]}"
+done < config/sukisu.config
+
 # BBG: 生成 LSM 字符串（插入 baseband_guard），写回两份 config
 python3 - <<'PY'
 from pathlib import Path
@@ -133,6 +139,8 @@ wanted = read('config/droidspaces.config')
 missing = [(n, actual.get(n), v) for n, v in wanted.items() if actual.get(n) != v]
 assert not missing, f"Droidspaces config not enabled: {missing}"
 
+assert actual.get('CONFIG_KSU') == 'y', actual.get('CONFIG_KSU')
+assert actual.get('CONFIG_KPROBES') == 'y', actual.get('CONFIG_KPROBES')
 assert actual.get('CONFIG_BBG') == 'y', actual.get('CONFIG_BBG')
 assert 'baseband_guard' in actual.get('CONFIG_LSM', ''), actual.get('CONFIG_LSM')
 assert actual.get('CONFIG_TRIM_UNUSED_KSYMS') != 'y', 'TRIM must stay off in this tree'
@@ -205,6 +213,8 @@ info = {
         'droidspaces': 'GKI 5.15 官方配置 + SYSVIPC kABI padding 6/7/8',
         'bbg': 'Baseband-guard LSM（boot/recovery 不拦截）',
         'game': 'MGLRU 默认开启 + fq_codel 默认队列 + BBR/ECN + 调度/内存小补丁',
+        'security': 'android13-5.15：ASB-2026-09-05 / 2026-10-05 / 2026-11-02 + stable 5.15.212–223',
+        'sukisu': 'SukiSU Nova v3.0.0 内置（CONFIG_KSU=y；KPM 关闭）',
         'lto': 'ThinLTO（CI 稳定性；与 Full LTO 生成代码等价，不影响 ABI/CRC/vermagic）',
         'kasan': 'KASAN_HW_TAGS 编译保留（ABI 必需：原厂模块按 KASAN-on 编译；运行时由 vendor_boot cmdline kasan=off 关闭检查）',
     },

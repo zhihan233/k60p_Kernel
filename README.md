@@ -19,12 +19,12 @@
 |---|---|
 | 设备 | Redmi K60 Pro（`socrates`，SM8550 / kalama，22127RK46C） |
 | 目标系统 | HyperOS 3.0.304.0.WMKCNXM（Android 16，原厂 vendor / 400+ 原厂内核模块） |
-| 内核基线 | [LineageOS `android_kernel_xiaomi_sm8550`](https://github.com/LineageOS/android_kernel_xiaomi_sm8550)，`lineage-23.2` @ `093e3da978e7`（Linux **5.15.211**） |
-| 版本串 | `5.15.211-g093e3da978e7` |
+| 内核基线 | [LineageOS `android_kernel_xiaomi_sm8550`](https://github.com/LineageOS/android_kernel_xiaomi_sm8550)，`lineage-24.0` @ `86c2c5c4787b`（Linux **5.15.223**，含 android13-5.15 的 ASB-2026-09/10/11 与 stable 5.15.212–223） |
+| 版本串 | `5.15.223-g86c2c5c4787b` |
 | 编译 | AOSP Clang r563880c（21.0.0），**ThinLTO** + CFI + MODVERSIONS + KASAN_HW_TAGS |
 | 构建方式 | GitHub Actions（**手动触发**：Actions 页面 → Run workflow；约 18–20 分钟；push 不会自动构建） |
 
-**为什么用 LineageOS 内核**：官方 HyperOS 内核是小米用自家 5.15.78 vendor 树编译并伪装成 GKI 版本串的，公开源码（MiCode `socrates-t-oss`）只有 5.15.41，无法复现其 ABI；而 LineageOS sm8550 内核与官方同属高通 msm-kernel vendor 树血统，kABI / 结构体布局一致。实测 **400 个原厂 vendor 模块全部加载（另有 KernelSU 的 `kernelsu`，合计 401 个模块），符号 CRC 0 差异**——这正是不换内核源码时厂商驱动（扬声器、摄像头等）能正常工作的关键。
+**为什么用 LineageOS 内核**：官方 HyperOS 内核是小米用自家 5.15.78 vendor 树编译并伪装成 GKI 版本串的，公开源码（MiCode `socrates-t-oss`）只有 5.15.41，无法复现其 ABI；而 LineageOS sm8550 内核与官方同属高通 msm-kernel vendor 树血统，kABI / 结构体布局一致。v1 实测 **400 个原厂 vendor 模块全部加载，符号 CRC 0 差异**（v2 起 SukiSU Nova 内置，不再有 `kernelsu.ko` 模块）——这正是不换内核源码时厂商驱动（扬声器、摄像头等）能正常工作的关键。
 
 ---
 
@@ -34,7 +34,7 @@
   `SYSVIPC` / `POSIX_MQUEUE` / `IPC_NS` / `PID_NS` / `USER_NS` / `NET_NS` / `UTS_NS` / `DEVTMPFS` / `TMPFS` / `MACVLAN` / `ipset` / IPv6 NAT / `NETFILTER_XT_MATCH_ADDRTYPE` 等全部开启。
 - **BBG（Baseband-guard）防格机**：LSM 安全模块，拦截 `su` / `magisk` / `ksu` 等**非受信 root 进程**对 modem / persist 等关键分区的写入、`setattr` 与破坏性 ioctl（`CONFIG_BBG=y`；boot / recovery 分区是否保护可通过 Kconfig 选项 `CONFIG_BBG_BLOCK_BOOT` / `CONFIG_BBG_BLOCK_RECOVERY` 开启，本内核默认不保护 boot，避免影响正常刷内核）。
 - **游戏 / 性能优化**：**MGLRU 默认开启**；默认队列 **fq_codel**（CAKE / FQ / FQ_CODEL 全量编译）；**BBR** 拥塞控制；CPU 扫描顺序优化、dcache 减压、`clear_page` 16 字节对齐、`int_sqrt`、alarmtimer 唤醒最小化等小补丁（补丁清单见 `los/patches/`）。
-- **内核不内置 KernelSU**：沿用设备现有 **KernelSU LKM 模式**（`kernelsu` 模块由 KernelSU 管理器加载），实测 root 正常（`uid=0 context=u:r:ksu:s0`，ksud 3.3.1）。
+- **内置 SukiSU Nova（v2 起）**：KernelSU 分支 `SukiSU-Nova/SukiSU-Nova` v3.0.0 直接编进内核（`CONFIG_KSU=y` + `CONFIG_KSU_MANUAL_SU=y`，KPM 关闭），用 SukiSU Nova 管理器授权；不再加载 `kernelsu.ko` LKM。v1 的 LKM 模式实测同样正常（`uid=0 context=u:r:ksu:s0`）。
 
 ---
 
@@ -65,7 +65,7 @@
 
 ## 下载与刷入
 
-**Release**：https://github.com/zhihan233/k60p_Kernel/releases/tag/k60p-kernel-los-v1
+**Release**：https://github.com/zhihan233/k60p_Kernel/releases/tag/k60p-kernel-los-v2（v2 = 5.15.223 + SukiSU Nova，待实机验证；`k60p-kernel-los-v1` = 已实机验证的 5.15.211 版本，资产保留）
 
 | 文件 | 说明 |
 |---|---|
@@ -118,8 +118,8 @@ fastboot reboot
 以下命令在 **root shell** 中执行（`adb shell` 后 `su`）：
 
 ```bash
-uname -r                                                    # 5.15.211-g093e3da978e7
-lsmod | tail -n +2 | wc -l                                  # 401（含 kernelsu）
+uname -r                                                    # 5.15.223-g86c2c5c4787b
+lsmod | tail -n +2 | wc -l                                  # 400（原厂；SukiSU 已内置，无 kernelsu 模块）
 mkdir -p /sys/kernel/security                               # Android 默认不挂载 securityfs
 mount -t securityfs none /sys/kernel/security 2>/dev/null || true
 cat /sys/kernel/security/lsm                                # 应含 baseband_guard
@@ -187,6 +187,8 @@ dmesg | grep -iE 'disagrees about version|CFI failure|Unknown symbol'   # 应为
 ---
 
 ## 变更记录
+
+- **2026-11-29（v2，待构建/待验机）**：合入 android13-5.15 安全补丁——基线升到 `lineage-24.0` @ `86c2c5c`（Linux **5.15.223**，含 ASB-2026-09-05 / 10-05 / 11-02 与 stable 5.15.212–223）；内置 **SukiSU Nova v3.0.0**（`CONFIG_KSU=y`，KPM 关闭）；`release_tag` 升为 `k60p-kernel-los-v2`，v1 资产保留。
 
 - **2026-11-26 — `k60p-kernel-los-v1`**：首个 LOS 基线版本（5.15.211 + Droidspaces + BBG + 游戏优化，ThinLTO 构建）；
   实机验证：扬声器 / 麦克风 / 摄像头 / WiFi / 蜂窝 / 充电 / 120Hz / KernelSU LKM / BBG / Droidspaces 全部通过，内核模块 0 加载失败。
