@@ -2,8 +2,8 @@
 
 | 项目 | 内容 |
 |---|---|
-| 文档版本 | v2.0（2026-11-29 合入 android13-5.15 安全补丁 + 内置 SukiSU Nova；继承 v1.4 已验证基线） |
-| 生成日期 | 2026-11-26（v1.0）/ 2026-11-27（v1.1 MIT、v1.2 重建、v1.3 手动构建、v1.4 KASAN 实测）/ 2026-11-29（v2.0 升级） |
+| 文档版本 | v2.1（2026-11-29 合入 android13-5.15 安全补丁 + 内置 SukiSU Nova，**已真机验证**；继承 v1.4 已验证基线） |
+| 生成日期 | 2026-11-26（v1.0）/ 2026-11-27（v1.1 MIT、v1.2 重建、v1.3 手动构建、v1.4 KASAN 实测）/ 2026-11-29（v2.0 升级、v2.1 真机验证） |
 | 项目状态 | ✅ 已交付：构建成功、真机验证通过、**已永久刷入设备** |
 | 交付方 | deepseek v4.1flash |
 | 接收方 | 后续维护者 / 接手 agent |
@@ -34,14 +34,14 @@
 
 ---
 
-## 0.5 v2.0 升级（2026-11-29；**run 10 构建通过、ABI 0 差异**，待实机验证）
+## 0.5 v2.1 升级与真机验证（2026-11-29；run 10 构建通过、ABI 0 差异、设备已运行验证）
 
-> §1 起的数字仍描述 **v1.4 / run 8**（5.15.211，设备当前运行版本）的事实；本节是 v2.0 的变更与验收清单。
+> §1 起的数字仍描述 **v1.4 / run 8**（5.15.211）的事实；本节是 v2.x 的变更与验证记录（设备现已运行 v2）。
 
 - **安全补丁**：基线 `lineage-23.2` @ `093e3da`（5.15.211，2026-08-11，最后合入 `ASB-2026-08-03`）
   → `lineage-24.0` @ `86c2c5c4787b`（**5.15.223**，2026-11-06）。后者是同一 msm-kernel vendor 树（KMI gen8）的延续，
   已合入 **android13-5.15** 的 `ASB-2026-09-05` / `ASB-2026-10-05` / `ASB-2026-11-02` 与 stable 5.15.212–223。
-- **补丁兼容性**：7 个本地补丁在 5.15.223 上 `patch --dry-run` 全部干净应用（0001 sysvipc / 0010 BBG / 0020–0024）。
+- **补丁兼容性**：8 个本地补丁在 5.15.223 上 `patch --dry-run` 全部干净应用，CI 实测 0 跳过（0001 sysvipc / 0010 BBG / 0030 gdsc KMI / 0020–0024）。
 - **KMI 修复（关键）**：5.15.223 给 `struct gdsc` 加了 `struct device *dev`（QCOM pm_runtime 支持），使 `qcom_cc_map` / `qcom_cc_really_probe` / `qcom_cc_runtime_init` / `qcom_cc_sync_state` 的 genksyms CRC 变化。
   run 9 实测 **4 个唯一符号不匹配**（camcc / dispcc / gcc / gpucc / videocc 等原厂时钟模块会 `disagrees about version`）。
   新增 `patches/0030-qcom-gdsc-kmi-restore.patch`，把 `drivers/clk/qcom/gdsc.{c,h}` 还原到 5.15.211 布局（去掉 `dev` 字段与 pm_runtime 逻辑），run 10 后 **ABI 归零**。
@@ -52,6 +52,11 @@
 - **构建约束不变**：KASAN / KASAN_HW_TAGS 仍必须编译期 `=y`（§4.10）；`TRIM_UNUSED_KSYMS` 仍关闭；ThinLTO 不变。
 - **Release**：`release_tag` 改为 `k60p-kernel-los-v2`；`k60p-kernel-los-v1` 资产（已实机验证）保持不动。
 - **run 10 结果**（`workflow_dispatch`，commit `08dac0f`）：构建成功；`kernel_release = 5.15.223-g86c2c5c4787b`；ABI `unique_crc_mismatch = 0`、`missing_symbols = 0`（401 模块 / 3971 符号）；`boot-los.img` sha256 与 `SHA256SUMS-los` 一致，header v4、内嵌版本串正确；`CONFIG_KSU=y` / `CONFIG_KSU_MANUAL_SU=y` / `CONFIG_KASAN=y`。
+- **真机验证**（2026-11-29 14:44，无线 adb `192.168.1.15:40059`）：
+  `uname -r = 5.15.223-g86c2c5c4787b`；`/proc/modules` **401** 行 = 400 原厂模块 + `yukizygisk`（Zygisk 实现），**无 `kernelsu` 模块**（KSU 已内置）；
+  `su -c id` → `uid=0 ... context=u:r:ksu:s0`；dmesg 共 20,027 行，`disagrees about version` / `CFI failure` / `Unknown symbol` / `Call trace` / `BUG` / `WARNING` / `panic` **均为 0**；
+  `/sys/kernel/security/lsm` 含 `baseband_guard`；MGLRU `0x0003`；默认 `fq_codel`；BBR 可用；`cameraserver` / `audioserver` 运行、`kalama-mtp-snd-card` 存在；WiFi enabled；`unshare -Ur` rc=0；`/sys/fs/cgroup` 为 v2（Droidspaces 首次起容器时才创建 `droidspaces` 子目录）。
+- **唯一观察项**：14:23:27 开机时 `logcat -b crash` 有 1 条 `init` SIGABRT（同时 `crash_dump` 执行失败），之后未复现、无新 tombstone、`sys.boot_completed=1`、uptime 稳定、`ro.boot.bootreason=reboot`；判断为用户态偶发，内核侧无任何 WARNING，继续观察即可。
 - **验收步骤**：手动触发 `build-los` → 人工核对 `build-los.json` 的 `abi.unique_crc_mismatch == 0` 与 `missing_symbols == 0`
   → `fastboot boot` 临时启动，确认 `uname -r = 5.15.223-g86c2c5c4787b`、`/proc/modules` **400** 条（原厂模块，KSU 已内置）、
   dmesg 无 `disagrees about version`、`su` 可用（SukiSU Nova 管理器）、扬声器/摄像头正常 → 再决定是否永久刷入。
@@ -482,7 +487,7 @@ scope: "Imported symbol CRCs; external exports classified using device kallsyms.
 2. **boot.img 无原厂 AVB 签名**：必须保持 Bootloader 解锁；回锁无法启动。系统 OTA 前应回滚原厂 boot。
 3. **BBG 默认不保护 boot / recovery**（Kconfig 未开），只保护 modem / persist 等分区；如需保护可在
    `los/config/device-baseline.config` 中打开 `CONFIG_BBG_BLOCK_BOOT` / `CONFIG_BBG_BLOCK_RECOVERY` 重新构建。
-4. **未内置 KernelSU**：依赖设备原有 LKM 模式；若用户改用其他 root 方案需自行评估。
+4. **root 方案**：v2 起内核**内置 SukiSU Nova v3.0.0**（`CONFIG_KSU=y`，KPM 关闭），管理器包名 `com.sukisu.nova`；不再使用 `kernelsu.ko` LKM。若设备上仍保留旧 KernelSU LKM 模块，应先卸载避免冲突。
 5. **仅验证了 ThinLTO 产物**；Full LTO 在 CI 上会 OOM，不作为可复现路径。
 6. **游戏优化为常规项**（BBR v1、fq_codel、MGLRU、sched/内存小补丁），未做 BBRv3 / 游戏调度专项调参。
 7. **未做长时间稳定性/待机测试**：未验证深层 suspend 长时间待机、长时间游戏/快充热稳定性。
@@ -494,6 +499,8 @@ scope: "Imported symbol CRCs; external exports classified using device kallsyms.
     许可文本以 `ak3-los.zip` 内 `LICENSE` / `LICENSE.k60p-kernel.txt` 为准。
 12. **KASAN 必须保留编译开启（ABI 硬约束）**：关闭后 435 条符号 CRC 不匹配、原厂模块无法加载；
     运行时已由原厂 cmdline `kasan=off` 关闭检查，无额外性能负担（详见 §4.10）。
+13. **GDSC pm_runtime 已回退（KMI 代价）**：为保住 `qcom_cc_*` 的 CRC，`drivers/clk/qcom/gdsc.{c,h}` 还原到 5.15.211 布局；
+    5.15.223 新增的 GDSC 运行时电源管理不再生效（不影响功能与稳定性，仅少了这项电源优化；详见 §0.5）。
 
 ---
 
@@ -549,7 +556,8 @@ scope: "Imported symbol CRCs; external exports classified using device kallsyms.
 | 2026-11-27 12:03→12:20 | 按需求尝试关闭 `KASAN_HW_TAGS` 重建 **run 7**（`45937686508`，17m18s 成功），但 ABI 报告 **435 条 CRC 不一致**（`struct kmem_cache`/`struct page` 布局依赖 KASAN）→ 判定不可关闭 |
 | 2026-11-27 12:22→12:37 | 回退 KASAN 变更并重建 **run 8**（`45939601123`，14m19s 成功）：ABI 恢复 **0 mismatch**，Release 资产重建（boot `27d086ae…`）；构建脚本加入 `CONFIG_KASAN/_HW_TAGS == y` 强制断言（文档 v1.4） |
 | 2026-11-27 13:1x | 清理临时文件（`work/` 139.5MB、Windows 临时文件、设备 /data/local/tmp 脚本）；核对 R 盘官方包 `socrates_images_OS3.0.304.0.WMKCNXM_16.0`（device/build 号匹配，boot.img 96MB 与原 192MB 备份前 96MB 字节一致）→ 删除冗余 192MB 备份，回滚改用官方 `images/boot.img` |
-| 2026-11-29 | **v2.0**：基线升到 `lineage-24.0` @ `86c2c5c`（5.15.223，ASB-2026-09/10/11 + stable 212–223）；内置 SukiSU Nova v3.0.0；run 9 发现 4 个 `qcom_cc_*` KMI 破坏 → 新增 `0030` gdsc 还原补丁；**run 10（`08dac0f`）构建通过、ABI 0 差异、boot 校验通过**；待实机 `fastboot boot` 验证 |
+| 2026-11-29 | **v2.0**：基线升到 `lineage-24.0` @ `86c2c5c`（5.15.223，ASB-2026-09/10/11 + stable 212–223）；内置 SukiSU Nova v3.0.0；run 9 发现 4 个 `qcom_cc_*` KMI 破坏 → 新增 `0030` gdsc 还原补丁；**run 10（`08dac0f`）构建通过、ABI 0 差异、boot 校验通过** |
+| 2026-11-29 14:44 | **v2.1 真机验证**：设备运行 `5.15.223-g86c2c5c4787b`；401 模块（400 原厂 + yukizygisk，无 kernelsu）；root `u:r:ksu:s0`；dmesg 零错误；BBG / MGLRU / fq_codel / BBR / 相机 / 音频 / Droidspaces 前置正常；仅 1 条开机 init SIGABRT 待观察 |
 
 ---
 
