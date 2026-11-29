@@ -58,7 +58,7 @@
   `/sys/kernel/security/lsm` 含 `baseband_guard`；MGLRU `0x0003`；默认 `fq_codel`；BBR 可用；`cameraserver` / `audioserver` 运行、`kalama-mtp-snd-card` 存在；WiFi enabled；`unshare -Ur` rc=0；`/sys/fs/cgroup` 为 v2（Droidspaces 首次起容器时才创建 `droidspaces` 子目录）。
 - **唯一观察项**：14:23:27 开机时 `logcat -b crash` 有 1 条 `init` SIGABRT（同时 `crash_dump` 执行失败），之后未复现、无新 tombstone、`sys.boot_completed=1`、uptime 稳定、`ro.boot.bootreason=reboot`；判断为用户态偶发，内核侧无任何 WARNING，继续观察即可。
 - **验收步骤**：手动触发 `build-los` → 人工核对 `build-los.json` 的 `abi.unique_crc_mismatch == 0` 与 `missing_symbols == 0`
-  → `fastboot boot` 临时启动，确认 `uname -r = 5.15.223-g86c2c5c4787b`、`/proc/modules` **400** 条（原厂模块，KSU 已内置）、
+  → `fastboot boot` 临时启动，确认 `uname -r = 5.15.223-g86c2c5c4787b`、`/proc/modules` **401** 条（400 原厂 + `yukizygisk`，KSU 已内置、无 `kernelsu`）、
   dmesg 无 `disagrees about version`、`su` 可用（SukiSU Nova 管理器）、扬声器/摄像头正常 → 再决定是否永久刷入。
 
 ---
