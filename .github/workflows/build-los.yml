@@ -5,9 +5,6 @@ name: build-los
 # 重建：Actions 页面 → build-los → Run workflow（约 15-20 分钟）
 on:
   workflow_dispatch:
-  push:
-    paths:
-      - 'los/build-request'
 
 permissions:
   contents: write
