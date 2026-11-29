@@ -112,6 +112,11 @@ echo "== applying SYSVIPC kABI padding (required)"
 apply_patch patches/0001-sysvipc-kabi-padding-6-7-8.patch 0 hard
 echo "== applying Baseband-guard (required)"
 apply_patch patches/0010-baseband-guard-5.15.patch 3 hard
+# 5.15.223 的 gdsc.c 给 struct gdsc 加了 struct device *dev，改变了 qcom_cc_* 导出符号的
+# genksyms CRC（camcc/dispcc/gcc/gpucc/videocc 等原厂时钟模块会 disagrees about version）。
+# 还原 gdsc.c/h 到 5.15.211 版本以保持 KMI（vendor 模块按旧布局编译）。
+echo "== applying qcom gdsc KMI restore (required)"
+apply_patch patches/0030-qcom-gdsc-kmi-restore.patch 0 hard
 echo "== applying optional game/perf patches"
 for p in patches/0020-*.patch patches/0021-*.patch patches/0022-*.patch \
          patches/0023-*.patch patches/0024-*.patch; do
