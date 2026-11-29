@@ -34,7 +34,7 @@
 
 ---
 
-## 0.5 v2.0 升级（2026-11-29；代码已改，**构建与实机待验**）
+## 0.5 v2.0 升级（2026-11-29；**run 10 构建通过、ABI 0 差异**，待实机验证）
 
 > §1 起的数字仍描述 **v1.4 / run 8**（5.15.211，设备当前运行版本）的事实；本节是 v2.0 的变更与验收清单。
 
@@ -42,11 +42,16 @@
   → `lineage-24.0` @ `86c2c5c4787b`（**5.15.223**，2026-11-06）。后者是同一 msm-kernel vendor 树（KMI gen8）的延续，
   已合入 **android13-5.15** 的 `ASB-2026-09-05` / `ASB-2026-10-05` / `ASB-2026-11-02` 与 stable 5.15.212–223。
 - **补丁兼容性**：7 个本地补丁在 5.15.223 上 `patch --dry-run` 全部干净应用（0001 sysvipc / 0010 BBG / 0020–0024）。
+- **KMI 修复（关键）**：5.15.223 给 `struct gdsc` 加了 `struct device *dev`（QCOM pm_runtime 支持），使 `qcom_cc_map` / `qcom_cc_really_probe` / `qcom_cc_runtime_init` / `qcom_cc_sync_state` 的 genksyms CRC 变化。
+  run 9 实测 **4 个唯一符号不匹配**（camcc / dispcc / gcc / gpucc / videocc 等原厂时钟模块会 `disagrees about version`）。
+  新增 `patches/0030-qcom-gdsc-kmi-restore.patch`，把 `drivers/clk/qcom/gdsc.{c,h}` 还原到 5.15.211 布局（去掉 `dev` 字段与 pm_runtime 逻辑），run 10 后 **ABI 归零**。
+  代价：放弃 5.15.223 新增的 GDSC pm_runtime 行为，回到 5.15.211 已验证的电源域管理。
 - **SukiSU Nova 内置**：`SukiSU-Nova/SukiSU-Nova` **v3.0.0**（`c60f21b9`），`CONFIG_KSU=y` + `CONFIG_KSU_MANUAL_SU=y`，**KPM 关闭**。
   prepare.sh 解包到仓库根 `KernelSU/`，并在 `kernel/drivers/kernelsu` 建软链、向 `drivers/Makefile`/`drivers/Kconfig` 追加条目
   （等价上游 `kernel/setup.sh`）。KSU 不新增导出符号，**不改变**原厂模块的既有 CRC。
 - **构建约束不变**：KASAN / KASAN_HW_TAGS 仍必须编译期 `=y`（§4.10）；`TRIM_UNUSED_KSYMS` 仍关闭；ThinLTO 不变。
 - **Release**：`release_tag` 改为 `k60p-kernel-los-v2`；`k60p-kernel-los-v1` 资产（已实机验证）保持不动。
+- **run 10 结果**（`workflow_dispatch`，commit `08dac0f`）：构建成功；`kernel_release = 5.15.223-g86c2c5c4787b`；ABI `unique_crc_mismatch = 0`、`missing_symbols = 0`（401 模块 / 3971 符号）；`boot-los.img` sha256 与 `SHA256SUMS-los` 一致，header v4、内嵌版本串正确；`CONFIG_KSU=y` / `CONFIG_KSU_MANUAL_SU=y` / `CONFIG_KASAN=y`。
 - **验收步骤**：手动触发 `build-los` → 人工核对 `build-los.json` 的 `abi.unique_crc_mismatch == 0` 与 `missing_symbols == 0`
   → `fastboot boot` 临时启动，确认 `uname -r = 5.15.223-g86c2c5c4787b`、`/proc/modules` **400** 条（原厂模块，KSU 已内置）、
   dmesg 无 `disagrees about version`、`su` 可用（SukiSU Nova 管理器）、扬声器/摄像头正常 → 再决定是否永久刷入。
@@ -544,7 +549,7 @@ scope: "Imported symbol CRCs; external exports classified using device kallsyms.
 | 2026-11-27 12:03→12:20 | 按需求尝试关闭 `KASAN_HW_TAGS` 重建 **run 7**（`45937686508`，17m18s 成功），但 ABI 报告 **435 条 CRC 不一致**（`struct kmem_cache`/`struct page` 布局依赖 KASAN）→ 判定不可关闭 |
 | 2026-11-27 12:22→12:37 | 回退 KASAN 变更并重建 **run 8**（`45939601123`，14m19s 成功）：ABI 恢复 **0 mismatch**，Release 资产重建（boot `27d086ae…`）；构建脚本加入 `CONFIG_KASAN/_HW_TAGS == y` 强制断言（文档 v1.4） |
 | 2026-11-27 13:1x | 清理临时文件（`work/` 139.5MB、Windows 临时文件、设备 /data/local/tmp 脚本）；核对 R 盘官方包 `socrates_images_OS3.0.304.0.WMKCNXM_16.0`（device/build 号匹配，boot.img 96MB 与原 192MB 备份前 96MB 字节一致）→ 删除冗余 192MB 备份，回滚改用官方 `images/boot.img` |
-| 2026-11-29 | **v2.0**：基线升到 `lineage-24.0` @ `86c2c5c`（5.15.223，ASB-2026-09/10/11 + stable 212–223）；内置 SukiSU Nova v3.0.0；锁文件/脚本/文档同步；等待手动构建与实机验证 |
+| 2026-11-29 | **v2.0**：基线升到 `lineage-24.0` @ `86c2c5c`（5.15.223，ASB-2026-09/10/11 + stable 212–223）；内置 SukiSU Nova v3.0.0；run 9 发现 4 个 `qcom_cc_*` KMI 破坏 → 新增 `0030` gdsc 还原补丁；**run 10（`08dac0f`）构建通过、ABI 0 差异、boot 校验通过**；待实机 `fastboot boot` 验证 |
 
 ---
 

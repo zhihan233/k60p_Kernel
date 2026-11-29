@@ -188,7 +188,7 @@ dmesg | grep -iE 'disagrees about version|CFI failure|Unknown symbol'   # 应为
 
 ## 变更记录
 
-- **2026-11-29（v2，待构建/待验机）**：合入 android13-5.15 安全补丁——基线升到 `lineage-24.0` @ `86c2c5c`（Linux **5.15.223**，含 ASB-2026-09-05 / 10-05 / 11-02 与 stable 5.15.212–223）；内置 **SukiSU Nova v3.0.0**（`CONFIG_KSU=y`，KPM 关闭）；`release_tag` 升为 `k60p-kernel-los-v2`，v1 资产保留。
+- **2026-11-29（v2，待构建/待验机）**：合入 android13-5.15 安全补丁——基线升到 `lineage-24.0` @ `86c2c5c`（Linux **5.15.223**，含 ASB-2026-09-05 / 10-05 / 11-02 与 stable 5.15.212–223）；内置 **SukiSU Nova v3.0.0**（`CONFIG_KSU=y`，KPM 关闭）；另加 `0030-qcom-gdsc-kmi-restore.patch` 还原 `struct gdsc` 布局（否则 4 个 `qcom_cc_*` 符号 CRC 破坏、原厂时钟模块加载失败）；`release_tag` 升为 `k60p-kernel-los-v2`，v1 资产保留。run 10 构建通过：ABI **0 差异**、boot 镜像校验通过，待实机验证。
 
 - **2026-11-26 — `k60p-kernel-los-v1`**：首个 LOS 基线版本（5.15.211 + Droidspaces + BBG + 游戏优化，ThinLTO 构建）；
   实机验证：扬声器 / 麦克风 / 摄像头 / WiFi / 蜂窝 / 充电 / 120Hz / KernelSU LKM / BBG / Droidspaces 全部通过，内核模块 0 加载失败。
